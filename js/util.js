@@ -8,6 +8,23 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const pad = (n) => String(n).padStart(2, '0');
 export const hhmm = (ts) => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+/* ---------- Horloge de démo ----------
+   Par défaut l'app suit la chronologie du prototype : 08:45 (liste) -> 08:46 (fiche) -> 09:03 (scan) -> 09:17 (feuille)
+   -> 09:18 (clôture) -> 09:21 (synchro). Le mode en direct reste possible avec ?live=1.
+   nowMs() est l'heure « métier » (signalements, clôtures, durées) ; Date.now() reste pour la technique (identifiants, anti-rebond). */
+export const LIVE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('live') === '1';
+const PHASES = { start: 0, detail: 1, scan: 18, sheet: 32, closed: 33, synced: 36 };   // minutes après 08:45
+const FLOOR_KEY = 'ff.demoFloor';                                                     // plus haut jalon atteint (clôture, synchro), jamais ré-reculé
+let anchor = 0, phase = 0;
+export const demoAnchor = () => { const d = new Date(); d.setHours(8, 45, 0, 0); return d.getTime(); };
+export const setAnchor = (a) => { anchor = a; };
+const floor = () => { try { return Number(localStorage.getItem(FLOOR_KEY)) || 0; } catch (_) { return 0; } };
+export const setPhase = (name) => { phase = PHASES[name] || 0; };
+export const raiseFloor = (name) => { const v = PHASES[name] || 0; if (v > floor()) { try { localStorage.setItem(FLOOR_KEY, String(v)); } catch (_) { /* stockage bloqué */ } } };
+export const clearFloor = () => { try { localStorage.removeItem(FLOOR_KEY); } catch (_) { /* stockage bloqué */ } };
+export const nowMs = () => (LIVE || !anchor) ? Date.now() : anchor + Math.max(phase, floor()) * MIN;
+/** Heure d'une synchro : la toute première (ouverture de l'app) date de 08:41 comme dans le prototype, les suivantes de l'heure de démo. */
+export const syncMs = (first) => (LIVE || !anchor) ? Date.now() : (first ? nowMs() - 4 * MIN : nowMs());
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 

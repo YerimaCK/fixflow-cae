@@ -2,7 +2,7 @@
 import { wide, toast } from './shell.js';
 import { S, net, onNet, load } from './store.js';
 import { apply } from './server.js';
-import { ic, plate, hhmm, pad, uid, fmtAgo, leftLabel, clamp, DAY, HOUR } from './util.js';
+import { ic, plate, hhmm, pad, uid, fmtAgo, leftLabel, clamp, nowMs, DAY, HOUR } from './util.js';
 import { ZONES, TECHS, techName, prioOf } from './data.js';
 import { head, netChip, privacyFoot, paintWide } from './wideui.js';
 import { register } from './registry.js';
@@ -16,7 +16,7 @@ const enrich = (t, now) => ({ ...t, prio: prioOf(t, now), left: DAY - (now - t.r
 const NEAR = 6 * HOUR;
 
 function render() {
-  const now = Date.now(); stamp = now;
+  const now = nowMs(); stamp = now;
   const all = S.server.map((t) => enrich(t, now));
   const open = all.filter((t) => t.status !== 'repaired');
   const near = open.filter((t) => t.left <= NEAR).sort((a, b) => a.left - b.left);
@@ -67,7 +67,7 @@ function render() {
 
 async function assign(taskId, tech) {
   if (!net.online) { toast('Offline: assignment needs the network'); return; }
-  await apply({ id: uid(), type: 'assign', taskId, tech, at: Date.now() });
+  await apply({ id: uid(), type: 'assign', taskId, tech, at: nowMs() });
   await load(); render();
   toast('Assigned to ' + techName(tech));
 }

@@ -2,7 +2,7 @@
    Enregistre : vélo, panne, heure, lieu du VÉLO. Jamais la position de la personne, aucun compte. */
 import { phone, paintPhone, toast, sbIcons } from './shell.js';
 import { S, net, onNet, enqueue, flush } from './store.js';
-import { ic, plate, hhmm, uid, esc, fmtRepair, fmtAgo, DAY } from './util.js';
+import { ic, plate, hhmm, uid, esc, fmtRepair, fmtAgo, nowMs, DAY } from './util.js';
 import { BIKES, FAULTS, FAULT_ORDER, STATIONS, zoneOf, techName } from './data.js';
 import { SVG_SCAN_FEED, SVG_DONE_BIKE } from './copy.js';
 import { attachScanner, parseBikeId } from './scan.js';
@@ -23,7 +23,7 @@ function createView(role) {
   let form = { bikeId: null, faultKey: null, photo: null, station: null, via: C.via, existing: null };
   let sub = '', param = '', el = null, unsub = null, cleanup = null, flash = null, sending = false, trackId = null;
 
-  const sb = (v = '') => `<div class="ff-statusbar ${v}"><span class="clk">${hhmm(Date.now())}</span><span class="ff-statusbar__icons">${sbIcons(net.online)}</span></div>`;
+  const sb = (v = '') => `<div class="ff-statusbar ${v}"><span class="clk">${hhmm(nowMs())}</span><span class="ff-statusbar__icons">${sbIcons(net.online)}</span></div>`;
   const bar = (title, back) => `<header class="ff-appbar ff-appbar--compact ff-appbar--light"><div class="ff-appbar__row">
       <a class="ff-iconbtn" href="${back}" aria-label="Back">${ic('back', 'ff-icon--lg')}</a><h1 class="ff-appbar__title">${title}</h1></div></header>`;
   const foot = `<p class="ff-footer-note">${ic('bike', 'ff-icon--sm')}We track bikes, not people. No account, no location saved.</p>`;
@@ -176,7 +176,7 @@ function createView(role) {
     const place = BIKES[form.bikeId] || form.station; if (!place) return;
     sending = true; paint(screenForm());
     const task = { id: 'T-' + uid(), bikeId: form.bikeId, faultKey: form.faultKey, fault: FAULTS[form.faultKey].label, detail: null, place, zone: zoneOf(place),
-      reportedAt: Date.now(), via: form.via, status: 'reported', assignee: null, assignedAt: null, closedAt: null, closeAction: null, photo: form.photo || null, reports: 1 };
+      reportedAt: nowMs(), via: form.via, status: 'reported', assignee: null, assignedAt: null, closedAt: null, closeAction: null, photo: form.photo || null, reports: 1 };
     const op = await enqueue({ role, type: 'create', task });
     remember(task.id);
     let id = task.id, dup = false;

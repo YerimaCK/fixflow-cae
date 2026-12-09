@@ -1,7 +1,7 @@
 /* Ville (US-09, version simple) : 3 KPI calculés en direct + export CSV anonymisé par zone et par heure. */
 import { wide, toast } from './shell.js';
 import { S } from './store.js';
-import { ic, median, pad, DAY, HOUR } from './util.js';
+import { ic, median, pad, nowMs, DAY, HOUR } from './util.js';
 import { ZONES } from './data.js';
 import { head, netChip, privacyFoot, paintWide } from './wideui.js';
 import { register } from './registry.js';
@@ -9,7 +9,7 @@ import { register } from './registry.js';
 let active = false;
 
 /** KPI d'une fenêtre [from, to[ sur la date de signalement. */
-export function kpis(tasks, from, to, now = Date.now()) {
+export function kpis(tasks, from, to, now = nowMs()) {
   const w = tasks.filter((t) => t.reportedAt >= from && t.reportedAt < to);
   const repaired = w.filter((t) => t.status === 'repaired');
   const due = w.filter((t) => t.status === 'repaired' || now - t.reportedAt > DAY);       // 24 h échues ou réparées
@@ -49,7 +49,7 @@ function delta(cur, prev, better) {
 }
 
 function render() {
-  const now = Date.now(), T = S.server;
+  const now = nowMs(), T = S.server;
   const cur = kpis(T, now - 7 * DAY, now + 1, now), prev = kpis(T, now - 14 * DAY, now - 7 * DAY, now);
   const csv = buildCsv(T), lines = csv.trim().split('\n');
   const byZone = ZONES.map((z) => ({ z, ...kpis(T.filter((t) => t.zone === z), now - 7 * DAY, now + 1, now) }));

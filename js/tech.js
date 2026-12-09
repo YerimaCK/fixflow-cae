@@ -2,7 +2,7 @@
    branchés sur des données réelles : tâches (IndexedDB), temps restant en direct, scan, file d'attente hors ligne. */
 import { phone, toast, typing, sbIcons as sbIconsFor } from './shell.js';
 import { S, net, onNet, enqueue, flush, pull, pendingOps } from './store.js';
-import { ic, plate, diffId, hhmm, sleep, clamp, fmtAgo, fmtRepair, leftLabel, ordinal, sameDay, HOUR, DAY } from './util.js';
+import { ic, plate, diffId, hhmm, sleep, clamp, fmtAgo, fmtRepair, leftLabel, ordinal, sameDay, nowMs, setPhase, raiseFloor, HOUR, DAY } from './util.js';
 import { FAULTS, wrongId, prioOf } from './data.js';
 import { COPY, SVG_PHOTO, SVG_PHOTO_GENERIC, SVG_MAP, SVG_DONE_BIKE, SVG_SCAN_FEED } from './copy.js';
 import { attachScanner, parseBikeId } from './scan.js';
@@ -17,7 +17,7 @@ const COPY2 = { enterId: 'Enter bike ID', enterIdTitle: 'Enter bike ID', enterId
 const VIA_LONG = { qr: 'by a rider, via QR scan', link: 'by a rider, via link', manual: 'by a rider, ID typed', swapper: 'by a swapper, during a battery swap' };
 const VIA_SHORT = { qr: 'by a rider (QR)', link: 'by a rider (link)', manual: 'by a rider (ID typed)', swapper: 'by a swapper' };
 
-function toJob(t, now = Date.now()) {
+function toJob(t, now = nowMs()) {
   const f = FAULTS[t.faultKey] || FAULTS.other;
   const age = now - t.reportedAt, left = DAY - age;
   const prio = prioOf(t, now);
@@ -35,7 +35,7 @@ function toJob(t, now = Date.now()) {
 const closedTaskIds = () => new Set(pendingOps('tech', 'close').map((o) => o.taskId));
 const RANK = { urgent: 0, high: 1, low: 2 };
 function jobs() {
-  const closed = closedTaskIds(), now = Date.now();
+  const closed = closedTaskIds(), now = nowMs();
   return S.device.filter((t) => !closed.has(t.id)).map((t) => toJob(t, now)).sort((a, b) => RANK[a.prio] - RANK[b.prio] || a.left - b.left);
 }
 function jobById(id) {
@@ -49,12 +49,12 @@ function jobById(id) {
    ===================================================================== */
 const state = { jobId: null, choice: null, lastClosed: null, syncedAt: null, syncing: false, wrongGot: null, wrongAt: 0, nextWrong: false };
 let active = false, current = null, busy = false, syncing = false, ticker = null;
-const clk = () => hhmm(Date.now());
+const clk = () => hhmm(nowMs());
 const sbIcons = () => sbIconsFor(net.online);
 const go = (route) => { location.hash = '#' + route; };
 const replace = (route) => { location.replace('#' + route); };
 const pendingClose = () => !!state.lastClosed && pendingOps('tech', 'close').some((o) => o.taskId === state.lastClosed.taskId);
-const lastSyncText = () => hhmm(S.meta.lastSync || Date.now());
+const lastSyncText = () => hhmm(S.meta.lastSync || nowMs());
 
 function statusbar(time, variant = '') {
   return `<div class="ff-statusbar ${variant}" data-clock><span class="clk">${time}</span><span class="ff-statusbar__icons" data-act="toggle-net">${sbIcons()}</span></div>`;
@@ -230,7 +230,7 @@ function stepsHTML(synced) {
   return `<li>${done()}${COPY.stepClosed}<span class="ff-steps__time">${tClosed}</span></li>
     <li>${done()}${COPY.stepSaved}<span class="ff-steps__time">${tClosed}</span></li>
     ${synced
-      ? `<li id="syncStep">${done()}${COPY.stepSync}<span class="ff-steps__time">${hhmm(state.syncedAt || Date.now())}</span></li>`
+      ? `<li id="syncStep">${done()}${COPY.stepSync}<span class="ff-steps__time">${hhmm(state.syncedAt || nowMs())}</span></li>`
       : `<li class="is-pending" id="syncStep" data-act="toggle-net"><span class="ff-steps__dot">${ic('clock')}</span>${COPY.stepSyncWaiting}<span class="ff-steps__time">${COPY.waiting}</span></li>`}`;
 }
 const bannerHTML = (synced) => synced ? `${ic('cloud-check')}<span>${COPY.synced}</span>` : `${ic('wifi-off')}<span>${COPY.offlineSaved}</span>`;
@@ -238,7 +238,7 @@ const bannerHTML = (synced) => synced ? `${ic('cloud-check')}<span>${COPY.synced
 function screenClosed(synced) {
   const L = state.lastClosed, j = L.job;
   return { key: 'closed', cls: 'scr--white', html: `
-    ${statusbar(synced ? hhmm(state.syncedAt || Date.now()) : hhmm(L.closedAt))}
+    ${statusbar(synced ? hhmm(state.syncedAt || nowMs()) : hhmm(L.closedAt))}
     <div class="ff-banner ff-banner--${synced ? 'synced' : 'offline'} is-swapping" id="banner">${bannerHTML(synced)}</div>
     <main class="ff-body ff-body--center">
       <div class="ff-result"><span class="ff-result__icon ff-result__icon--saved ff-pop">${ic('check')}</span>
@@ -319,6 +319,9 @@ function build(r) {
   }
 }
 
+/* Heure de démo de chaque écran (chronologie du prototype) ; après une clôture, l'heure ne recule plus. */
+const PHASE = { job: 'detail', scan: 'scan', confirmed: 'scan', wrong: 'scan', close: 'sheet' };
+
 const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function route() {
@@ -326,6 +329,7 @@ function route() {
   const r = parse(location.hash);
   const redirect = guard(r);
   if (redirect) { replace(redirect); return; }
+  setPhase(PHASE[r.name] || 'start');
   const spec = build(r);
   if (current && current.key === spec.key) { current.route = r.route; current.name = r.name; inPlace(r); return; }
   show(spec, r);
@@ -339,6 +343,7 @@ function show(spec, r) {
   [...phone.querySelectorAll('.scr')].forEach((n) => { if (!old || n !== old.el) n.remove(); });
   phone.insertBefore(el, document.getElementById('toast'));
   current = { key: spec.key, name: r.name, route: r.route, el, cleanup: spec.after ? spec.after(el) : null };
+  document.body.dataset.tech = spec.key.startsWith('job-') ? 'job' : spec.key;   // sert à placer « Simulate offline » sur mobile
   if (r.name === 'close') requestAnimationFrame(() => setSheet(true));
   if (old && dir && !reduce()) {
     const D = 260, ease = 'cubic-bezier(.2,.8,.2,1)';
@@ -349,7 +354,9 @@ function show(spec, r) {
   } else if (old) old.el.remove();
 }
 
-function inPlace(r) { if (current.key === 'confirmed') setSheet(r.name === 'close'); }
+function inPlace(r) {
+  if (current.key === 'confirmed') { setSheet(r.name === 'close'); const c = current.el.querySelector('.clk'); if (c) c.textContent = clk(); }
+}
 
 function setSheet(open) {
   const el = current && current.el; if (!el) return;
@@ -397,15 +404,16 @@ async function closeJob() {
   const j = jobById(state.jobId); if (!j || !current || busy) return;
   busy = true;
   const dot = current.el.querySelector('#dot2'); if (dot) dot.classList.add('is-done');
-  const choice = state.choice || j.options[0], at = Date.now();
+  const choice = state.choice || j.options[0];
   await sleep(260);
+  raiseFloor('closed'); const at = nowMs();                       // 09:18 dans la chronologie de démo
   await enqueue({ role: 'tech', type: 'close', taskId: j.taskId, bikeId: j.id, action: choice, at });
   const ms = at - j.reportedAt;
   state.lastClosed = { taskId: j.taskId, bikeId: j.id, choice, closedAt: at, repairMs: ms, repair: fmtRepair(ms), repairPct: clamp(ms / DAY * 100, 0, 100), job: j };
   state.choice = null; state.syncedAt = null;
   if (net.online) {
     await flush('tech'); await pull();
-    state.syncedAt = Date.now(); busy = false; go('done');
+    state.syncedAt = nowMs(); busy = false; go('done');
   } else { busy = false; go('saved'); }
 }
 
@@ -417,11 +425,12 @@ async function runSync() {
   const onClosed = current && current.key === 'closed';
   if (current && current.key === 'jobs') { state.syncing = true; refreshJobs(); }
   await sleep(onClosed ? 500 : 900);
+  if (hadPending) raiseFloor('synced');                           // 09:21 dans la chronologie de démo
   try { await flush('tech'); await pull(); } catch (_) { /* on réessaiera au prochain événement réseau */ }
   state.syncing = false; syncing = false;
   if (!active) return;
   if (hadPending && pendingOps('tech').length === 0) {
-    state.syncedAt = Date.now();
+    state.syncedAt = nowMs();
     if (current && current.key === 'closed') {
       const el = current.el;
       el.querySelector('#banner').className = 'ff-banner ff-banner--synced is-swapping';
@@ -472,6 +481,18 @@ document.addEventListener('keydown', (e) => {
 });
 onNet(onNetChange);
 
+/* Bouton « Simulate offline » hors du téléphone (à côté de « Roles ») : même chemin que la touche O et qu'une vraie coupure */
+const netBtn = document.getElementById('netToggle');
+function syncToggle() {
+  if (!netBtn) return;
+  const off = net.forced, label = off ? 'Back online' : 'Simulate offline';
+  netBtn.setAttribute('aria-pressed', off ? 'true' : 'false'); netBtn.setAttribute('aria-label', label); netBtn.title = label + ' (key O)';
+  netBtn.querySelector('.rb-t').textContent = label;
+  netBtn.querySelector('use').setAttribute('href', off ? '#i-cloud-check' : '#i-wifi-off');
+}
+if (netBtn) netBtn.addEventListener('click', () => { if (active) net.setForced(!net.forced); });
+onNet(syncToggle); syncToggle();
+
 /* =====================================================================
    6. CYCLE DE VIE (appelé par app.js)
    ===================================================================== */
@@ -485,7 +506,7 @@ export const tech = {
     if (!location.hash || location.hash === '#' || location.hash.startsWith('#/')) location.replace('#jobs'); else route();
     clearInterval(ticker); ticker = setInterval(() => { const c = document.querySelector('.clk'); if (c && current && current.key !== 'closed' && current.key !== 'done') c.textContent = clk(); }, 20000);
   },
-  leave() { active = false; net.setForced(false); clearInterval(ticker); if (current && current.cleanup) current.cleanup(); current = null; },
+  leave() { active = false; delete document.body.dataset.tech; setPhase('start'); net.setForced(false); clearInterval(ticker); if (current && current.cleanup) current.cleanup(); current = null; },
   route, refresh,
   tick() { refresh(); },
   get active() { return active; },

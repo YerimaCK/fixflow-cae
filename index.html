@@ -48,7 +48,10 @@
 </svg>
 
 
-<a id="roleBack" href="#/" hidden aria-label="Change role"><span aria-hidden="true">←</span><span class="rb-t">Roles</span></a>
+<div id="demoBar">
+  <a id="roleBack" href="#/" hidden aria-label="Change role"><span aria-hidden="true">←</span><span class="rb-t">Roles</span></a>
+  <button id="netToggle" type="button" aria-pressed="false" aria-label="Simulate offline" title="Simulate offline (key O)"><svg class="ff-icon ff-icon--sm" aria-hidden="true"><use href="#i-wifi-off"/></svg><span class="rb-t">Simulate offline</span></button>
+</div>
 <div class="stage" id="stage"><div class="ff-phone" id="phone"><div class="toast" id="toast" role="status"></div></div></div>
 <div class="wide" id="wide" hidden></div>
 <div class="toast toast--fixed" id="toast-wide" role="status"></div>

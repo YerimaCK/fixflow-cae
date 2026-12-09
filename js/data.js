@@ -1,4 +1,5 @@
 /* Données de référence du cas Voltéo (fictif) : stations, vélos, pannes, techniciens. */
+import { nowMs } from './util.js';
 export const STATIONS = [
   { name: 'Place de la Gare', zone: 'Centre' },
   { name: 'Campus Nord', zone: 'Nord' },
@@ -46,7 +47,7 @@ export function wrongId(id) {
 
 /* Priorité d'une tâche (même règle pour le technicien et pour Karim) :
    urgent = moins de 6 h avant les 24 h ; high = plus de 4 h d'ancienneté ou panne de sécurité ; sinon low. */
-export function prioOf(t, now = Date.now()) {
+export function prioOf(t, now = nowMs()) {
   const age = now - t.reportedAt, left = 24 * 3600000 - age;
   if (left <= 6 * 3600000) return 'urgent';
   return (age >= 4 * 3600000 || (FAULTS[t.faultKey] || {}).safety) ? 'high' : 'low';

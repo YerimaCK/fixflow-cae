@@ -1,7 +1,7 @@
 /* État en mémoire (lu de façon synchrone par les écrans), réseau, file d'attente et synchronisation. */
 import { tx, req, getAll, notify } from './db.js';
 import { apply } from './server.js';
-import { uid, DAY } from './util.js';
+import { uid, DAY, nowMs, syncMs } from './util.js';
 
 export const S = { server: [], device: [], outbox: [], meta: {} };
 
@@ -24,7 +24,7 @@ addEventListener('offline', () => netSubs.forEach((f) => f()));
 
 /* ---------- File d'attente (une par rôle) ---------- */
 export async function enqueue(op) {
-  op = { id: uid(), at: Date.now(), ...op };
+  op = { id: uid(), at: nowMs(), ...op };
   await tx(['outbox'], 'readwrite', (o) => { o.put(op); });
   S.outbox.push(op);
   return op;
@@ -44,7 +44,7 @@ export function flush(role) {
       out[op.id] = await apply(op);
       await tx(['outbox'], 'readwrite', (o) => { o.delete(op.id); });
     }
-    if (Object.keys(out).length) await tx(['meta'], 'readwrite', (m) => { m.put({ k: 'lastSync', v: Date.now() }); });
+    if (Object.keys(out).length) await tx(['meta'], 'readwrite', (m) => { m.put({ k: 'lastSync', v: syncMs(false) }); });
     await load();
     return out;
   });
@@ -54,13 +54,13 @@ export function flush(role) {
 export function pull(techId = 'joel') {
   return serial(async () => {
     if (!net.online) return;
-    const server = await getAll('server');
+    const server = await getAll('server'), first = !S.meta.lastSync;
     const mine = server.filter((t) => t.assignee === techId && t.status !== 'repaired').map((t) => ({
-      ...t, history: server.filter((x) => x.bikeId && x.bikeId === t.bikeId && x.reportedAt > Date.now() - 30 * DAY).length
+      ...t, history: server.filter((x) => x.bikeId && x.bikeId === t.bikeId && x.reportedAt > nowMs() - 30 * DAY).length
     }));
     await tx(['device', 'meta'], 'readwrite', (d, m) => {
       d.clear(); mine.forEach((t) => d.put(t));
-      m.put({ k: 'lastSync', v: Date.now() });
+      m.put({ k: 'lastSync', v: syncMs(first) });
     });
     await load();
   });

@@ -137,9 +137,26 @@ html.is-wide body { display: block; overflow: auto; background: var(--ff-bg); }
 .w-qr small { color: var(--ff-ink-2); }
 .w-qr code { font-size: 11px; color: var(--ff-ink-3); word-break: break-all; }
 
-/* Bouton « Roles » : retour à l'écran de choix du rôle, hors du téléphone sur ordinateur */
-#roleBack { position: fixed; z-index: 500; top: 16px; left: 16px; min-height: 48px; min-width: 48px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+/* Bouton « Roles » : retour à l'écran de choix du rôle, hors du téléphone sur ordinateur.
+   « Simulate offline » (rôle technicien seulement) se place à côté : même style. */
+#demoBar { position: fixed; z-index: 500; top: 16px; left: 16px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+#demoBar > * { pointer-events: auto; }
+#roleBack, #netToggle { min-height: 48px; min-width: 48px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   border-radius: 999px; background: #0b2545; color: #fff; font: 700 16px 'Barlow', system-ui, sans-serif; text-decoration: none; box-shadow: 0 6px 20px rgba(11,37,69,.25); }
+#netToggle { border: 0; cursor: pointer; display: none; }
 #roleBack[hidden] { display: none; }
-#roleBack:focus-visible { outline: 3px solid #f16b23; outline-offset: 3px; }
-@media (max-width: 600px) { #roleBack { top: auto; bottom: 104px; left: 12px; padding: 0; width: 48px; opacity: .92; } #roleBack .rb-t { display: none; } }
+body[data-view="tech"] #netToggle { display: inline-flex; }
+#netToggle[aria-pressed="true"] { background: #f16b23; color: #0b2545; }
+#roleBack:focus-visible, #netToggle:focus-visible { outline: 3px solid #f16b23; outline-offset: 3px; }
+@media (max-width: 600px) {
+  /* mobile : « Roles » reste en bas à gauche, comme avant. « Simulate offline » devient une pastille ronde en haut à droite, là où le téléphone n'a aucun
+     bouton (sur la liste, elle se glisse dans le creux entre la marque et la pastille de synchro) */
+  #demoBar { display: contents; }
+  #roleBack, #netToggle { position: fixed; z-index: 500; padding: 0; opacity: .92; }
+  #roleBack { top: 8px; right: 52px; width: 36px; min-width: 36px; min-height: 36px; height: 36px; border: 1px solid rgba(255,255,255,.4); }
+  body:not([data-view="tech"]) #roleBack { right: 8px; }
+  body[data-tech="jobs"] #roleBack { right: auto; left: calc(50% - 36px); }
+  #netToggle { top: 8px; right: 8px; width: 36px; min-width: 36px; min-height: 36px; height: 36px; border: 1px solid rgba(255,255,255,.4); }
+  body[data-tech="jobs"] #netToggle { right: auto; left: calc(50% + 12px); }
+  #roleBack .rb-t, #netToggle .rb-t { display: none; }
+}

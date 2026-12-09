@@ -2,21 +2,36 @@
    Pour passer à un vrai backend plus tard, il suffirait de remplacer apply() et listing par des appels réseau. */
 import { tx, req, notify, STORES } from './db.js';
 import { buildSeed } from './seed.js';
+import { LIVE, demoAnchor, setAnchor, clearFloor } from './util.js';
+
+/* Par défaut les données de démo sont calées sur 08:45 (chronologie du prototype) ; avec ?live=1 sur l'instant présent.
+   Le mode et l'heure d'ancrage sont gardés avec les données : si le mode change, on repart d'un jeu de départ neuf. */
+const MODE = LIVE ? 'live' : 'demo';
+function fill(server, meta) {
+  const at = LIVE ? Date.now() : demoAnchor();
+  if (!LIVE) setAnchor(at);
+  buildSeed(at).forEach((t) => server.put(t));
+  meta.put({ k: 'seeded', v: Date.now() });
+  meta.put({ k: 'mode', v: MODE });
+  meta.put({ k: 'anchor', v: at });
+}
 
 export async function seedIfNeeded() {
-  await tx(['meta', 'server'], 'readwrite', async (meta, server) => {
-    if (await req(meta.get('seeded'))) return;
-    buildSeed(Date.now()).forEach((t) => server.put(t));
-    meta.put({ k: 'seeded', v: Date.now() });
+  await tx(STORES, 'readwrite', async (server, device, outbox, applied, meta) => {
+    const seeded = await req(meta.get('seeded')), mode = await req(meta.get('mode')), anchor = await req(meta.get('anchor'));
+    const stored = seeded ? (mode ? mode.v : 'live') : null;             // anciennes données : en direct
+    if (stored === MODE && (LIVE || anchor)) { if (!LIVE) setAnchor(anchor.v); return; }
+    [server, device, outbox, applied, meta].forEach((s) => s.clear());
+    fill(server, meta); clearFloor();
   });
 }
 
 export async function resetAll() {
   await tx(STORES, 'readwrite', async (server, device, outbox, applied, meta) => {
     [server, device, outbox, applied, meta].forEach((s) => s.clear());
-    buildSeed(Date.now()).forEach((t) => server.put(t));
-    meta.put({ k: 'seeded', v: Date.now() });
+    fill(server, meta);
   });
+  clearFloor();
   try { localStorage.removeItem('ff.myReports'); } catch (_) { /* stockage bloqué */ }
   notify('reset');
 }
