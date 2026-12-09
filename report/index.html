@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b2545"><title>FixFlow · report a bike</title>
+<script>
+/* Le QR collé sur le vélo ouvre …/report?bike=1187 : on passe le numéro à l'app (jamais d'autre donnée). */
+var q = new URLSearchParams(location.search), bike = (q.get('bike') || '').replace(/\D/g, '').slice(0, 4);
+location.replace(location.pathname.replace(/report\/?(index\.html)?$/, '') + '#/report' + (bike ? '?bike=' + bike : ''));
+</script></head>
+<body style="font:17px system-ui;padding:24px"><a href="../#/report">Open FixFlow</a></body></html>

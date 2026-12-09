@@ -1,0 +1,20 @@
+/* ---------- App shell (prototype only) ---------- */
+html, body { margin: 0; height: 100%; }
+body { background: #e6eaf0; font-family: var(--ff-font); display: grid; place-items: center; overflow: hidden; }
+.stage { width: var(--ff-phone-w); height: var(--ff-phone-h); transform: scale(var(--fit, 1)); transform-origin: center; flex: none; }
+@media (max-width: 500px) { .stage { width: 100vw; height: 100dvh; transform: none; } body { background: var(--ff-bg); } }
+.scr { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--ff-bg); will-change: transform; }
+.scr--white { background: var(--ff-white); }
+.scr--dark { background: #07182d; color: var(--ff-white); }
+.scr button, .scr a, .ff-viewfinder, .ff-sync-chip, .ff-statusbar__icons, .ff-steps li { -webkit-tap-highlight-color: transparent; }
+.ff-viewfinder, .ff-sync-chip, .ff-statusbar__icons { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.ff-viewfinder.is-scanning .ff-viewfinder__corner { border-color: #4ed08b; transition: border-color .15s; }
+.ff-viewfinder.is-scanning .ff-viewfinder__line { background: #4ed08b; box-shadow: 0 0 16px 2px rgba(78,208,139,.7); }
+.ff-photo--generic { display: grid; place-items: center; height: 156px; }
+.ff-photo--generic > svg { width: 164px; height: 90px; }
+.ff-body.ff-stack > * { flex-shrink: 0; }
+.ff-empty { text-align: center; color: var(--ff-ink-2); padding: 48px 16px; font-size: var(--ff-fs-lg); font-weight: 600; }
+.toast { position: absolute; left: 50%; bottom: 120px; z-index: 20; transform: translate(-50%, 12px); opacity: 0; pointer-events: none; background: var(--ff-navy); color: #fff; padding: 12px 18px; border-radius: 999px; font: 600 15px var(--ff-font); white-space: nowrap; transition: opacity .2s var(--ff-ease), transform .2s var(--ff-ease); box-shadow: var(--ff-sh-2); }
+.toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.ff-steps li { transition: color .3s; }
+.ff-steps__dot { transition: background-color .3s, box-shadow .3s, color .3s; }

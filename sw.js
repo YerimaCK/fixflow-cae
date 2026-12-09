@@ -1,0 +1,46 @@
+/* Service worker FixFlow : l'app s'ouvre sans réseau. Aucune donnée n'y transite : les tâches vivent dans IndexedDB. */
+const VERSION = 'fixflow-v4';
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'report/',
+  'css/tokens.css', 'css/proto-shell.css', 'css/app.css',
+  'js/app.js', 'js/registry.js', 'js/shell.js', 'js/util.js', 'js/data.js', 'js/db.js', 'js/seed.js', 'js/server.js', 'js/store.js',
+  'js/copy.js', 'js/scan.js', 'js/tech.js', 'js/home.js', 'js/reset.js', 'js/roles.js',
+  'js/rider.js', 'js/wideui.js', 'js/ops.js', 'js/city.js', 'js/pages.js', 'js/qr.js'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => Promise.all(FILES.map((f) =>
+    c.add(new Request(new URL(f, self.registration.scope), { cache: 'reload' })).catch(() => {}))))
+    .then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const sameOrigin = url.origin === self.location.origin;
+  const fonts = url.hostname === 'cdn.jsdelivr.net';
+  if (!sameOrigin && !fonts) return;
+
+  e.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const hit = await cache.match(req, { ignoreSearch: sameOrigin });
+    const update = fetch(req).then((res) => {
+      if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+      return res;
+    }).catch(() => null);
+    if (hit) { e.waitUntil(update); return hit; }
+    const res = await update;
+    if (res) return res;
+    if (req.mode === 'navigate') {                       // hors ligne et page inconnue : on rend l'app
+      const shell = await cache.match(new URL('index.html', self.registration.scope));
+      if (shell) return shell;
+    }
+    if (fonts && req.destination === 'style') return new Response('', { status: 200, headers: { 'Content-Type': 'text/css' } });   // polices absentes : repli sur les polices système
+    return new Response('', { status: 504, statusText: 'Offline' });
+  })());
+});
