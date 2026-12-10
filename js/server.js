@@ -51,7 +51,7 @@ export async function apply(op) {
       if (t && t.status !== 'repaired') { t.assignee = op.tech; t.status = 'assigned'; t.assignedAt = op.at; server.put(t); }
     } else if (op.type === 'close') {
       const t = await req(server.get(op.taskId));
-      if (t && t.status !== 'repaired') { t.status = 'repaired'; t.closedAt = op.at; t.closeAction = op.action; server.put(t); }
+      if (t && t.status !== 'repaired') { t.status = 'repaired'; t.closedAt = op.at; t.closeAction = op.action; if (op.note) t.closeNote = op.note; server.put(t); }
     }
     applied.put({ id: op.id, at: Date.now() });
     return out;

@@ -2,7 +2,7 @@
    branchés sur des données réelles : tâches (IndexedDB), temps restant en direct, scan, file d'attente hors ligne. */
 import { phone, toast, typing, sbIcons as sbIconsFor } from './shell.js';
 import { S, net, onNet, enqueue, flush, pull, pendingOps } from './store.js';
-import { ic, plate, diffId, hhmm, sleep, clamp, fmtAgo, fmtRepair, leftLabel, ordinal, sameDay, nowMs, LIVE, setPhase, raiseFloor, HOUR, DAY } from './util.js';
+import { ic, plate, diffId, hhmm, sleep, clamp, fmtAgo, fmtRepair, leftLabel, ordinal, sameDay, nowMs, LIVE, esc, setPhase, raiseFloor, HOUR, DAY } from './util.js';
 import { FAULTS, wrongId, prioOf } from './data.js';
 import { COPY, SVG_PHOTO, SVG_PHOTO_GENERIC, SVG_MAP, SVG_DONE_BIKE, SVG_SCAN_FEED } from './copy.js';
 import { attachScanner, parseBikeId } from './scan.js';
@@ -54,7 +54,7 @@ function jobById(id) {
 /* =====================================================================
    2. ÉTAT
    ===================================================================== */
-const state = { jobId: null, choice: null, lastClosed: null, syncedAt: null, syncing: false, wrongGot: null, wrongAt: 0, nextWrong: false };
+const state = { jobId: null, choice: null, note: '', lastClosed: null, syncedAt: null, syncing: false, wrongGot: null, wrongAt: 0, nextWrong: false };
 let active = false, current = null, busy = false, syncing = false, ticker = null;
 const clk = () => hhmm(nowMs());
 const sbIcons = () => sbIconsFor(net.online);
@@ -212,8 +212,10 @@ function screenConfirmed() {
         <span class="ff-tap-counter"><span class="ff-tap-counter__dots"><i class="is-done"></i><i id="dot2"></i></span>${COPY.tapCounter}</span></div>
       <p class="ff-step-label"><span class="ff-step-label__n">1</span>${COPY.step1}</p>
       <div class="ff-choices" id="choices">${chipsHTML(j)}</div>
-      <p class="ff-step-label" style="margin-top:24px"><span class="ff-step-label__n">2</span>${COPY.step2}</p>
-      <button class="ff-btn ff-btn--primary ff-btn--lg ff-btn--block" data-act="close-job">${ic('check', 'ff-icon--lg', 'stroke-width:2.6')}${COPY.closeJob}</button>
+      <label class="ff-field ff-other" id="otherField"${state.choice === 'Other' ? '' : ' hidden'}><span class="ff-field__label">What did you repair? (optional)</span>
+        <input class="ff-input" id="otherNote" type="text" maxlength="140" autocomplete="off" enterkeyhint="done" placeholder="e.g. brake cable" value="${esc(state.note)}"></label>
+      <p class="ff-step-label ff-step-label--2" style="margin-top:24px"><span class="ff-step-label__n">2</span>${COPY.step2}</p>
+      <button class="ff-btn ff-btn--primary ff-btn--lg ff-btn--block ff-close-btn" data-act="close-job">${ic('check', 'ff-icon--lg', 'stroke-width:2.6')}${COPY.closeJob}</button>
     </section>` };
 }
 
@@ -249,12 +251,13 @@ function screenClosed(synced) {
     <div class="ff-banner ff-banner--${synced ? 'synced' : 'offline'} is-swapping" id="banner">${bannerHTML(synced)}</div>
     <main class="ff-body ff-body--center">
       <div class="ff-result"><span class="ff-result__icon ff-result__icon--saved ff-pop">${ic('check')}</span>
-        <h2 class="ff-result__title">${COPY.closedTitle(j.id)}</h2><p class="ff-result__text">${COPY.closedText(L.choice, j.id)}</p></div>
+        <h2 class="ff-result__title">${COPY.closedTitle(j.id)}</h2><p class="ff-result__text">${esc(COPY.closedText(noteText(L) || L.choice, j.id))}</p></div>
       <ol class="ff-steps" id="steps" style="margin-top:36px">${stepsHTML(synced)}</ol>
     </main>
     <div class="ff-action-bar ff-action-bar--bare"><button class="ff-btn ff-btn--primary ff-btn--lg ff-btn--block" data-act="go" data-arg="done">${COPY.continue}</button></div>` };
 }
 
+const noteText = (L) => L.note ? L.note[0].toUpperCase() + L.note.slice(1) : '';
 function screenDone() {
   const L = state.lastClosed, j = L.job, next = jobs()[0];
   const ok = L.repairMs < DAY;
@@ -269,6 +272,7 @@ function screenDone() {
       <div style="margin:0 -16px;padding:12px 24px 28px;background:var(--ff-white);border-bottom:1px solid var(--ff-line)">
         <div class="ff-pop" style="width:164px">${SVG_DONE_BIKE}</div>
         <h1 class="ff-result__title" style="max-width:none">${COPY.backInService(j.id)}</h1>
+        ${L.note ? `<p class="ff-result__text ff-note">Repaired: <strong>${esc(noteText(L))}</strong></p>` : ''}
       </div>
       <div class="ff-panel ff-sla">
         <div class="ff-sla__row"><span class="ff-sla__label">${COPY.reportRepair}</span><span class="ff-sla__ok"${ok ? '' : ' style="color:var(--ff-red)"'}>${ok ? COPY.underLimit : COPY2.over}</span></div>
@@ -301,6 +305,7 @@ function guard(r) {
   if (r.name === 'job') {
     const t = S.device.find((x) => x.bikeId === r.id);
     if (!t || closedTaskIds().has(t.id)) return 'jobs';
+    if (state.jobId !== r.id) { state.choice = null; state.note = ''; }   // le choix et le texte d'une tâche ne suivent pas sur une autre
     state.jobId = r.id;
   }
   if (['scan', 'confirmed', 'close', 'wrong'].includes(r.name)) {
@@ -411,13 +416,13 @@ async function closeJob() {
   const j = jobById(state.jobId); if (!j || !current || busy) return;
   busy = true;
   const dot = current.el.querySelector('#dot2'); if (dot) dot.classList.add('is-done');
-  const choice = state.choice || j.options[0];
+  const choice = state.choice || j.options[0], note = choice === 'Other' ? state.note.trim().slice(0, 140) : '';
   await sleep(260);
   raiseFloor('closed'); const at = nowMs();                       // 09:18 dans la chronologie de démo
-  await enqueue({ role: 'tech', type: 'close', taskId: j.taskId, bikeId: j.id, action: choice, at });
+  await enqueue({ role: 'tech', type: 'close', taskId: j.taskId, bikeId: j.id, action: choice, note, at });
   const ms = at - j.reportedAt;
-  state.lastClosed = { taskId: j.taskId, bikeId: j.id, choice, closedAt: at, repairMs: ms, repair: fmtRepair(ms), repairPct: clamp(ms / DAY * 100, 0, 100), job: j };
-  state.choice = null; state.syncedAt = null;
+  state.lastClosed = { taskId: j.taskId, bikeId: j.id, choice, note, closedAt: at, repairMs: ms, repair: fmtRepair(ms), repairPct: clamp(ms / DAY * 100, 0, 100), job: j };
+  state.choice = null; state.note = ''; state.syncedAt = null;
   if (net.online) {
     await flush('tech'); await pull();
     state.syncedAt = nowMs(); busy = false; go('done');
@@ -456,6 +461,21 @@ function onNetChange() {
   if (net.online) runSync(); else refreshJobs();
 }
 
+/* « Other » : texte facultatif. Jamais de focus automatique, pour garder la clôture en 2 taps. */
+phone.addEventListener('input', (e) => { if (e.target.id === 'otherNote') state.note = e.target.value; });
+phone.addEventListener('keydown', (e) => { if (e.target.id === 'otherNote' && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+
+/* Clavier du téléphone ouvert : la feuille se pose au-dessus, et « Close job » reste visible */
+const vv = window.visualViewport;
+function fitKeyboard() {
+  const inp = document.getElementById('otherNote'), sheet = inp && inp.closest('.ff-sheet'); if (!sheet) return;
+  const kb = innerWidth <= 500 && vv.scale < 1.05 ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) : 0, open = kb > 120;
+  sheet.classList.toggle('is-kb', open);
+  sheet.style.bottom = open ? kb + 'px' : ''; sheet.style.maxHeight = open ? Math.round(vv.height) - 8 + 'px' : '';
+  if (open && document.activeElement === inp) sheet.scrollTop += inp.getBoundingClientRect().bottom - sheet.querySelector('.ff-close-btn').getBoundingClientRect().top + 16;
+}
+if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
+
 phone.addEventListener('click', (e) => {
   if (!active) return;
   if (phone._held) { phone._held = false; return; }
@@ -463,7 +483,7 @@ phone.addEventListener('click', (e) => {
   const act = t.dataset.act, arg = t.dataset.arg;
   if (act === 'go') go(arg);
   else if (act === 'maps') toast(COPY.toastMaps);
-  else if (act === 'choose') { state.choice = arg; document.getElementById('choices').innerHTML = chipsHTML(jobById(state.jobId)); }
+  else if (act === 'choose') { state.choice = arg; document.getElementById('choices').innerHTML = chipsHTML(jobById(state.jobId)); document.getElementById('otherField').hidden = arg !== 'Other'; }
   else if (act === 'close-job') closeJob();
   else if (act === 'restart') demoReset('#jobs');
   else if (act === 'toggle-net' && (t.classList.contains('ff-statusbar__icons') || t.id === 'syncStep')) net.setForced(!net.forced);
@@ -508,7 +528,7 @@ export const tech = {
   layout: 'phone',
   async enter() {
     active = true; current = null; busy = false; syncing = false;
-    Object.assign(state, { jobId: null, choice: null, syncing: false, wrongGot: null, nextWrong: false });
+    Object.assign(state, { jobId: null, choice: null, note: '', syncing: false, wrongGot: null, nextWrong: false });
     phone.querySelectorAll('.scr').forEach((n) => n.remove());
     if (net.online) { try { await flush('tech'); await pull(); } catch (_) { /* hors ligne de fait */ } }
     if (!location.hash || location.hash === '#' || location.hash.startsWith('#/')) location.replace('#jobs'); else route();

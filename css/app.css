@@ -160,3 +160,12 @@ body[data-view="tech"] #netToggle { display: inline-flex; }
   body[data-tech="jobs"] #netToggle { right: auto; left: calc(50% + 12px); }
   #roleBack .rb-t, #netToggle .rb-t { display: none; }
 }
+
+/* ---------- Clôture : texte libre sous « Other » ---------- */
+.ff-other { margin-top: 12px; }
+.ff-other[hidden] { display: none; }
+.ff-note { margin: 8px 0 0; max-width: none; text-align: left; overflow-wrap: anywhere; }
+.ff-sheet.is-kb { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 0; }
+.ff-sheet.is-kb .ff-step-label--2 { display: none; }
+.ff-sheet.is-kb .ff-close-btn { position: sticky; bottom: 12px; margin: 16px 0 12px; z-index: 1; box-shadow: 0 0 0 12px var(--ff-white); }
+#otherNote { font: var(--ff-fw-semibold) 18px/1.2 var(--ff-font); letter-spacing: 0; }
