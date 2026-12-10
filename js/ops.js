@@ -61,7 +61,7 @@ function render() {
       ${grp('prio', 'Urgency', [['all', 'All'], ['urgent', 'Urgent'], ['high', 'High'], ['low', 'Low']])}
     </section>
     <p class="w-count" role="status">${list.length} task${list.length === 1 ? '' : 's'}${list.length > shown.length ? ` (showing ${shown.length})` : ''} · updated ${hhmm(now)}:${pad(new Date(now).getSeconds())}</p>
-    <section class="w-list" aria-label="Tasks">${shown.length ? shown.map(row).join('') : '<p class="ff-empty">No task matches these filters.</p>'}</section>
+    <section class="w-list" aria-label="Tasks">${shown.length ? shown.map(row).join('') : '<p class="ff-empty">No task matches these filters.</p><button class="ff-btn ff-btn--primary" data-w="clear" type="button" style="justify-self:center;align-self:center;margin:0 auto">Clear filters</button>'}</section>
     ${privacyFoot}`);
 }
 
@@ -77,6 +77,7 @@ wide.addEventListener('click', (e) => {
   const t = e.target.closest('[data-w]'); if (!t) return;
   const a = t.dataset.w;
   if (a === 'filter') { F[t.dataset.key] = t.dataset.val; render(); }
+  else if (a === 'clear') { F.zone = 'all'; F.status = 'open'; F.prio = 'all'; render(); }
   else if (a === 'assign') assign(t.dataset.task, t.dataset.tech);
   else if (a === 'jump') {
     F.zone = 'all'; F.status = 'open'; F.prio = 'all'; render();

@@ -21,5 +21,5 @@ export function paintWide(html) {
   const y = window.scrollY;
   wide.innerHTML = `<div class="w-page">${html}</div>`;
   window.scrollTo(0, y);
-  const b = wide.querySelector('[data-w="reset"]'); if (b) b.addEventListener('click', demoReset);
+  const b = wide.querySelector('[data-w="reset"]'); if (b) b.addEventListener('click', () => demoReset());
 }

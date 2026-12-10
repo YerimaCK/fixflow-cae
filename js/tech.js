@@ -101,7 +101,7 @@ function screenJobs() {
       <p class="ff-appbar__sub">${COPY.jobsCount(list.length)}</p>
     </header>
     ${!net.online ? `<div class="ff-banner ff-banner--offline">${ic('phone')}<span>${COPY.offlineBanner}</span></div>` : ''}
-    <main class="ff-body ff-stack">${list.length ? list.map(jobCard).join('') : `<p class="ff-empty">${COPY.noJobs}</p>`}</main>` };
+    <main class="ff-body ff-stack">${list.length ? list.map(jobCard).join('') : `<p class="ff-empty">${COPY.noJobs}</p><button class="ff-btn ff-btn--primary ff-btn--lg ff-btn--block" data-act="restart" type="button">${ic('repeat', 'ff-icon--lg', 'stroke-width:2.4')}Restart demo</button>`}</main>` };
 }
 
 function photoBlock(j) {
@@ -465,6 +465,7 @@ phone.addEventListener('click', (e) => {
   else if (act === 'maps') toast(COPY.toastMaps);
   else if (act === 'choose') { state.choice = arg; document.getElementById('choices').innerHTML = chipsHTML(jobById(state.jobId)); }
   else if (act === 'close-job') closeJob();
+  else if (act === 'restart') demoReset('#jobs');
   else if (act === 'toggle-net' && (t.classList.contains('ff-statusbar__icons') || t.id === 'syncStep')) net.setForced(!net.forced);
 });
 

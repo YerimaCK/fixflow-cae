@@ -1,5 +1,5 @@
 /* Service worker FixFlow : l'app s'ouvre sans réseau. Aucune donnée n'y transite : les tâches vivent dans IndexedDB. */
-const VERSION = 'fixflow-v7';
+const VERSION = 'fixflow-v8';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'report/',
   'css/tokens.css', 'css/proto-shell.css', 'css/app.css',
@@ -15,7 +15,18 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil((async () => {
+    const old = (await caches.keys()).filter((k) => k !== VERSION);
+    await Promise.all(old.map((k) => caches.delete(k)));
+    await self.clients.claim();
+    // Jusqu'à la v6, le cache passait avant le réseau : la page ouverte est donc l'ancienne. On la recharge une fois, toute seule
+    // (le paramètre v force un vrai rechargement malgré le #). Sans attendre : la page rechargée attend elle-même cette activation.
+    if (old.some((k) => /^fixflow-v[1-6]$/.test(k))) {
+      for (const c of await self.clients.matchAll({ type: 'window' })) {
+        const u = new URL(c.url); u.searchParams.set('v', '8'); c.navigate(u.href).catch(() => {});
+      }
+    }
+  })());
 });
 
 self.addEventListener('fetch', (e) => {
