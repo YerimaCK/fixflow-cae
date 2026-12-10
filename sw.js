@@ -1,5 +1,5 @@
 /* Service worker FixFlow : l'app s'ouvre sans réseau. Aucune donnée n'y transite : les tâches vivent dans IndexedDB. */
-const VERSION = 'fixflow-v6';
+const VERSION = 'fixflow-v7';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'report/',
   'css/tokens.css', 'css/proto-shell.css', 'css/app.css',
@@ -29,11 +29,19 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req, { ignoreSearch: sameOrigin });
-    const update = fetch(req).then((res) => {
-      if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
+    // Nos fichiers : le réseau d'abord, revalidé, pour ne jamais resservir une ancienne version. Le cache prend le relais
+    // sans réseau ou après 3 s d'attente. Les polices, qui ne changent pas, restent servies par le cache.
+    const key = sameOrigin ? url.origin + url.pathname : req;
+    const update = fetch(req, sameOrigin ? { cache: 'no-cache' } : undefined).then(async (res) => {
+      if (res && (res.ok || res.type === 'opaque')) await cache.put(key, res.clone());
       return res;
     }).catch(() => null);
-    if (hit) { e.waitUntil(update); return hit; }
+    if (hit) {
+      e.waitUntil(update);
+      if (!sameOrigin) return hit;
+      const fresh = await Promise.race([update, new Promise((r) => setTimeout(r, 3000, null))]);
+      return fresh && fresh.status < 500 ? fresh : hit;
+    }
     const res = await update;
     if (res) return res;
     if (req.mode === 'navigate') {                       // hors ligne et page inconnue : on rend l'app

@@ -2,7 +2,7 @@
    branchés sur des données réelles : tâches (IndexedDB), temps restant en direct, scan, file d'attente hors ligne. */
 import { phone, toast, typing, sbIcons as sbIconsFor } from './shell.js';
 import { S, net, onNet, enqueue, flush, pull, pendingOps } from './store.js';
-import { ic, plate, diffId, hhmm, sleep, clamp, fmtAgo, fmtRepair, leftLabel, ordinal, sameDay, nowMs, setPhase, raiseFloor, HOUR, DAY } from './util.js';
+import { ic, plate, diffId, hhmm, sleep, clamp, fmtAgo, fmtRepair, leftLabel, ordinal, sameDay, nowMs, LIVE, setPhase, raiseFloor, HOUR, DAY } from './util.js';
 import { FAULTS, wrongId, prioOf } from './data.js';
 import { COPY, SVG_PHOTO, SVG_PHOTO_GENERIC, SVG_MAP, SVG_DONE_BIKE, SVG_SCAN_FEED } from './copy.js';
 import { attachScanner, parseBikeId } from './scan.js';
@@ -16,6 +16,13 @@ const COPY2 = { enterId: 'Enter bike ID', enterIdTitle: 'Enter bike ID', enterId
    ===================================================================== */
 const VIA_LONG = { qr: 'by a rider, via QR scan', link: 'by a rider, via link', manual: 'by a rider, ID typed', swapper: 'by a swapper, during a battery swap' };
 const VIA_SHORT = { qr: 'by a rider (QR)', link: 'by a rider (link)', manual: 'by a rider (ID typed)', swapper: 'by a swapper' };
+
+/* Démo : « Morning, Joël » (08:45). Avec ?live=1 : selon l'heure réelle. */
+function greeting() {
+  if (!LIVE) return COPY.greeting;
+  const h = new Date(nowMs()).getHours();
+  return COPY.greeting.replace('Morning', h >= 5 && h < 12 ? 'Morning' : h >= 12 && h < 18 ? 'Afternoon' : 'Evening');
+}
 
 function toJob(t, now = nowMs()) {
   const f = FAULTS[t.faultKey] || FAULTS.other;
@@ -90,7 +97,7 @@ function screenJobs() {
         <span class="ff-appbar__brand"><span class="ff-appbar__brand-mark">${ic('bike', 'ff-icon--sm', 'stroke-width:2.6')}</span>${COPY.brand}</span>
         ${syncChip()}
       </div>
-      <h1 class="ff-appbar__greeting">${COPY.greeting}</h1>
+      <h1 class="ff-appbar__greeting">${greeting()}</h1>
       <p class="ff-appbar__sub">${COPY.jobsCount(list.length)}</p>
     </header>
     ${!net.online ? `<div class="ff-banner ff-banner--offline">${ic('phone')}<span>${COPY.offlineBanner}</span></div>` : ''}
