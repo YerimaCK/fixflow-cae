@@ -1,5 +1,5 @@
 /* Service worker FixFlow : l'app s'ouvre sans réseau. Aucune donnée n'y transite : les tâches vivent dans IndexedDB. */
-const VERSION = 'fixflow-v9';
+const VERSION = 'fixflow-v10';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'report/',
   'css/tokens.css', 'css/proto-shell.css', 'css/app.css',

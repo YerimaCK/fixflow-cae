@@ -196,7 +196,7 @@ function screenConfirmed() {
     ${appbarLight(j.id)}
     <main class="ff-body ff-body--center">
       <div class="ff-result">${compare(j, null)}
-        <h2 class="ff-result__title">${COPY.matchTitle(j.id)}</h2><p class="ff-result__text">${COPY.matchText}</p></div>
+        <h2 class="ff-result__title">${COPY.matchTitle}</h2><p class="ff-result__text" style="font-weight:600;color:var(--ff-ink)">${COPY.matchSub(j.id)}</p><p class="ff-result__text">${COPY.matchText}</p></div>
       <div class="ff-panel ff-panel--flush" style="width:100%;margin-top:32px;text-align:left">
         <div class="ff-row"><span class="ff-row__icon">${ic('alert')}</span><span>${j.fault}${j.detail ? `<span class="ff-row__sub">${j.detail}</span>` : ''}</span></div>
         <div class="ff-row"><span class="ff-row__icon" style="background:var(--ff-peach)">${ic(j.bringIcon)}</span><span><strong>${COPY.bring(j.bring)}</strong></span></div>
@@ -225,7 +225,7 @@ function screenWrong() {
     ${statusbar(clk())}
     ${appbarLight(j.id)}
     <main class="ff-body ff-body--center"><div class="ff-result">${compare(j, got)}
-      <h2 class="ff-result__title">${COPY.wrongTitle(got, j.id)}</h2>
+      <h2 class="ff-result__title">${COPY.wrongTitle}</h2><p class="ff-result__text" style="font-weight:600;color:var(--ff-ink)">${COPY.wrongSub(got, j.id)}</p>
       <p class="ff-result__text">${COPY.wrongText(j.id, j.place)}</p></div></main>
     <div class="ff-action-bar ff-action-bar--bare ff-action-bar--stack">
       <button class="ff-btn ff-btn--primary ff-btn--lg ff-btn--block" data-act="go" data-arg="scan">${ic('qr', 'ff-icon--lg', 'stroke-width:2.4')}${COPY.scanAgain}</button>
